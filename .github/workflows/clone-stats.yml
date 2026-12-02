@@ -1,0 +1,34 @@
+name: Collect clone stats
+
+on:
+  schedule:
+    - cron: "0 5 * * *"   # 05:00 UTC = midnight EST (1 AM during daylight saving)
+  workflow_dispatch:       # lets you run it manually from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch clone traffic and update CSV
+        env:
+          GH_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+        run: |
+          mkdir -p data
+          python collect_clones.py ${{ github.repository_owner }} ${{ github.event.repository.name }} data/clones_history.csv
+
+      - name: Commit CSV if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/clones_history.csv
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Update clone stats"
+            git push
+          fi
